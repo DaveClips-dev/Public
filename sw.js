@@ -1,9 +1,3 @@
-/* keeps the whole app on the device, so it opens with no internet. A new version is fetched quietly and used next time */
-const V='mtb-daa1001da3',F=['./','index.html','manifest.json','icon-180.png','icon-512.png'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(K=>Promise.all(K.filter(k=>k!==V&&k!=='mtb-files').map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-const kv=k=>new Promise(ok=>{const q=indexedDB.open('mtb',1);q.onerror=()=>ok(null);q.onsuccess=()=>{try{const r=q.result.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>{ok(r.result);q.result.close()};r.onerror=()=>ok(null)}catch(e){ok(null)}}});
-async function pic(u){const c=await caches.open('mtb-files'),h=await c.match(u.pathname);if(h)return h;const L=await kv('link');if(!L)return new Response('',{status:404});try{const j=await(await fetch(L.u,{method:'POST',body:JSON.stringify({key:L.k,op:'file',id:u.pathname.split('/').pop()})})).json();if(!j.b)throw 0;const r=new Response(Uint8Array.from(atob(j.b),x=>x.charCodeAt(0)),{headers:{'content-type':/^image\//.test(j.type)?j.type:'image/jpeg'}});await c.put(u.pathname,r.clone());return r}catch(e){return new Response('',{status:404})}}
-self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;if(u.pathname.startsWith('/_blob/'))return e.respondWith(pic(u));
-if(e.request.mode==='navigate')return e.respondWith(caches.open(V).then(async c=>{const h=await c.match('index.html'),n=fetch('index.html',{cache:'no-cache'}).then(r=>r.ok?c.put('index.html',r.clone()).then(()=>r):r);if(h){e.waitUntil(n.catch(()=>{}));return h}return n}));
-e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(h=>h||fetch(e.request)))});
+/* switches the old offline copy off */
+self.addEventListener('install',function(){self.skipWaiting()});
+self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(x){return x.indexOf('mtb-')===0&&x!=='mtb-files'}).map(function(x){return caches.delete(x)}))}).then(function(){return self.registration.unregister()}).then(function(){return self.clients.matchAll({type:'window'})}).then(function(c){c.forEach(function(w){w.navigate(w.url)})}))});
